@@ -41,6 +41,33 @@ The first produces `compositor/src/embedded_fonts.hpp` (8x12, graphics mode).
 The second produces `installer/src/space_mono_font.hpp` (8x16) for the VGA
 text-mode boot and installer path.
 
+### Desktop typography (readable UI text)
+Desktop chrome -- tile labels, taskbar, window titles/subtitles, the Settings
+cards and the installed notice -- renders in the **Ui face** (Ubuntu-style)
+with explicit scale 2 on the most-read strings, and all labels are sentence
+case ("Clock", "Solitaire", "The install shortcut may be removed...") rather
+than bitmap ALL-CAPS. The Ui face carries real lowercase glyphs, so once the
+framebuffer matches the physical screen the desktop text is fully legible.
+Apps that draw their own body text can follow the same pattern:
+`surface::draw_text(x, y, text, color, 2, surface::Font::Ui)`.
+
+## Settings app
+Redesigned as a card layout with teal section headers (Appearance / Network /
+About), roomy 48 px rows and toggle pills showing on/off state:
+- **Theme** toggles Ocean/Ember.
+- **Wi-Fi** shows connection state and the connected SSID; clicking opens the
+  network panel.
+- Click a row (or press 1/2) to act; Esc backs out.
+
+## Virtual Keyboard
+A new **Keyboard** app provides an on-screen QWERTY board for pointer/touch
+setups:
+- Number row + three letter rows, plus Shift / space / Bksp utility keys;
+  every key is a clickable hit region.
+- Typed text collects into a 240-char display strip at the top of the window.
+- Physical typing works too; Shift toggles per keypress (phone-style); Esc
+  closes and clears the buffer.
+
 ## Build
 - Barks Lite requires 250 MB of RAM and 590 MB of storage. Barks Maximum requires 1 GB of RAM and 1.7 GB of storage.
 
