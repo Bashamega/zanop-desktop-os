@@ -244,8 +244,8 @@ AppFrame draw_frame(const char* title, const char* subtitle, bool dark_theme = f
     surface::fill_pixel_rect(frame.x, frame.y, frame.width, frame.height, dark_theme ? DARK : PANEL);
     surface::fill_pixel_rect(frame.x, frame.y, frame.width, 58, DARK);
     surface::fill_pixel_rect(frame.x, frame.y + 56, frame.width, 2, TEAL);
-    surface::draw_text(frame.x + 24, frame.y + 18, title, {238, 245, 248}, 2);
-    surface::draw_text(frame.x + 24, frame.y + 76, subtitle, dark_theme ? Color{172, 188, 198} : MUTED, 1);
+    surface::draw_text(frame.x + 24, frame.y + 18, title, {238, 245, 248}, 2, surface::Font::Ui);
+    surface::draw_text(frame.x + 24, frame.y + 76, subtitle, dark_theme ? Color{172, 188, 198} : MUTED, 1, surface::Font::Ui);
     surface::fill_pixel_rect(frame.x + frame.width - 36, frame.y + 20, 14, 14, CORAL);
     if (frame.width >= 120) {
         // Minimise: amber square with a dash. Maximise: green square with a
@@ -264,8 +264,8 @@ AppFrame draw_frame(const char* title, const char* subtitle, bool dark_theme = f
             surface::fill_pixel_rect(gx + 4, gy + 7, 3, 3, GREEN);
         }
     }
-    surface::draw_text(frame.x + 24, frame.y + frame.height - 25,
-                       "ESC BACK", dark_theme ? Color{172, 188, 198} : MUTED, 1);
+    surface::draw_text(frame.x + 24, frame.y + frame.height - 33,
+                       "Esc back", dark_theme ? Color{172, 188, 198} : MUTED, 1, surface::Font::Ui);
     // No flip here: the caller paints its content on top and flips once with
     // present_frame(). Flipping the bare frame first showed an empty window
     // for a moment on every redraw, which looked like a glitch on each click.
@@ -3419,7 +3419,7 @@ void draw_wifi() {
             draw_button(frame.x + 174, frame.y + 372, 150, "D  DISCONNECT");
             draw_button(frame.x + 336, frame.y + 372, 120, "F  FORGET");
             if (manager.adapter_present() && !FS::is_mounted())
-                surface::draw_text(frame.x + 100, frame.y + frame.height - 25,
+                surface::draw_text(frame.x + 100, frame.y + frame.height - 33,
                                    "NO DISK - NOT SAVED", CORAL, 1);
         }
         present_frame(frame);
@@ -3558,57 +3558,244 @@ void draw_wifi() {
 
 void draw_settings() {
     while (true) {
-        AppFrame frame = draw_frame("SETTINGS", "DESKTOP APPEARANCE AND NETWORK");
+        AppFrame frame = draw_frame("Settings", "Appearance, network and input", false);
         const bool warm = warm_theme_enabled();
-        surface::fill_pixel_rect(frame.x + 32, frame.y + 104, frame.width - 64, 56,
-                                 warm ? Color{102, 65, 63} : Color{18, 86, 91});
-        surface::draw_text(frame.x + 54, frame.y + 128,
-                           warm ? "CURRENT THEME: EMBER" : "CURRENT THEME: OCEAN",
-                           {238, 245, 248}, 1);
-        const std::size_t row_x = frame.x + 32;
-        const std::size_t row_w = frame.width - 64;
+
+        // Card layout: rounded section header strips + generous row spacing,
+        // all in the readable Ubuntu face (sentence case, real lowercase).
+        const std::size_t card_x = frame.x + 32;
+        const std::size_t card_w = frame.width - 64;
+        const Color section_bg = warm ? Color{58, 40, 38} : Color{18, 86, 91};
         const Color row_fill{222, 233, 236};
-        for (std::size_t i = 0; i < 3; ++i) fx::add(row_x, frame.y + 184 + i * 40, row_w, 36);
-        surface::fill_pixel_rect(row_x, frame.y + 184, row_w, 36, row_fill);
-        surface::fill_pixel_rect(row_x, frame.y + 224, row_w, 36, row_fill);
-        surface::fill_pixel_rect(row_x, frame.y + 264, row_w, 36, row_fill);
-        surface::draw_text(frame.x + 54, frame.y + 190, "1  OCEAN", INK, 2);
-        surface::draw_text(frame.x + 54, frame.y + 230, "2  EMBER", INK, 2);
-        surface::draw_text(frame.x + 54, frame.y + 270, "3  WI-FI", INK, 2);
-        char status[64];
-        std::size_t pos = 0;
-        const char* text = wifi::manager().connected() ? "CONNECTED TO " : "NOT CONNECTED";
-        for (std::size_t i = 0; text[i]; ++i) status[pos++] = text[i];
-        if (wifi::manager().connected()) {
-            for (std::size_t i = 0; wifi::manager().connected_ssid()[i] && pos < 60; ++i)
-                status[pos++] = wifi::manager().connected_ssid()[i];
+        const Color row_fill_dark = warm ? Color{70, 52, 50} : Color{34, 60, 72};
+
+        auto section = [&](std::size_t y, const char* title) {
+            surface::fill_pixel_rect(card_x, y, card_w, 34, section_bg);
+            surface::draw_text(card_x + 16, y + 10, title, {238, 245, 248}, 2,
+                               surface::Font::Ui);
+        };
+        auto toggle_row = [&](std::size_t y, const char* label,
+                              const char* value, bool on) {
+            (void)row_fill_dark;
+            surface::fill_pixel_rect(card_x, y, card_w, 48, row_fill);
+            surface::draw_text(card_x + 16, y + 15, label, INK, 2, surface::Font::Ui);
+            surface::draw_text(card_x + card_w - 190, y + 17, value, MUTED, 1,
+                               surface::Font::Ui);
+            // Switch pill on the right edge.
+            const std::size_t pill_w = 56, pill_h = 24;
+            const std::size_t pill_x = card_x + card_w - pill_w - 16;
+            const std::size_t pill_y = y + 12;
+            surface::fill_pixel_rect(pill_x, pill_y, pill_w, pill_h,
+                                     on ? TEAL : Color{170, 182, 190});
+            surface::fill_pixel_rect(on ? pill_x + pill_w - pill_h + 2 : pill_x + 2,
+                                     pill_y + 2, pill_h - 4, pill_h - 4, PANEL);
+        };
+
+        std::size_t y = frame.y + 96;
+        section(y, "Appearance"); y += 44;
+        fx::add(card_x, y, card_w, 48);
+        toggle_row(y, "Theme", warm ? "Ember" : "Ocean", warm); y += 52;
+
+        section(y, "Network"); y += 44;
+        fx::add(card_x, y, card_w, 48);
+        {
+            char value[48];
+            std::size_t pos = 0;
+            const char* prefix = wifi::manager().connected() ? "Connected: " : "Not connected";
+            for (std::size_t i = 0; prefix[i]; ++i) value[pos++] = prefix[i];
+            if (wifi::manager().connected())
+                for (std::size_t i = 0; wifi::manager().connected_ssid()[i] && pos < 46; ++i)
+                    value[pos++] = wifi::manager().connected_ssid()[i];
+            value[pos] = '\0';
+            toggle_row(y, "Wi-Fi", value, wifi::manager().connected()); y += 52;
         }
-        status[pos] = '\0';
-        surface::draw_text(frame.x + 54, frame.y + 312, status, MUTED, 1);
-        surface::draw_text(frame.x + 54, frame.y + 356,
-                           "THE THEME APPLIES WHEN YOU RETURN TO THE DESKTOP", MUTED, 1);
+
+        section(y, "About"); y += 44;
+        surface::fill_pixel_rect(card_x, y, card_w, 48, row_fill);
+        surface::draw_text(card_x + 16, y + 15, "Zanop Desktop OS", INK, 2, surface::Font::Ui);
+        surface::draw_text(card_x + card_w - 190, y + 17, "Build Chicago (C++)", MUTED, 1,
+                           surface::Font::Ui);
+        y += 60;
+
+        surface::draw_text(card_x, y, "Changes apply when you return to the desktop.",
+                           MUTED, 1, surface::Font::Ui);
         present_frame(frame);
 
         const UiEvent event = wait_ui_event();
-        char choice = 0;
+        int clicked_row = -1;
         if (event.is_click) {
             if (close_clicked(frame, event)) return;
-            if (in_rect(event.x, event.y, row_x, frame.y + 184, row_w, 36)) choice = '1';
-            else if (in_rect(event.x, event.y, row_x, frame.y + 224, row_w, 36)) choice = '2';
-            else if (in_rect(event.x, event.y, row_x, frame.y + 264, row_w, 36)) choice = '3';
+            // Rows sit at fixed offsets from frame.y + 96 + 44 (see above).
+            const std::size_t first = frame.y + 96 + 44;
+            if (in_rect(event.x, event.y, card_x, first, card_w, 48)) clicked_row = 0;
+            else if (in_rect(event.x, event.y, card_x, first + 96, card_w, 48)) clicked_row = 1;
         } else {
             if (event.scancode == 0x01) return;
             auto character = input::scancode_to_ascii(event.scancode);
             if (!character) continue;
-            choice = *character;
+            if (*character == '1') clicked_row = 0;
+            else if (*character == '2') clicked_row = 1;
+            else continue;
         }
-        if (choice == '1') set_warm_theme(false);
-        else if (choice == '2') set_warm_theme(true);
-        else if (choice == '3') draw_wifi();
+        if (clicked_row == 0) set_warm_theme(!warm_theme_enabled());
+        else if (clicked_row == 1) draw_wifi();
     }
 }
 
 } // namespace
+
+// -- VIRTUAL KEYBOARD -------------------------------------------------------
+// An on-screen QWERTY board. Keys are clickable; typed text collects into a
+// buffer shown in a display strip at the top, so it doubles as a simple text
+// entry tool for touch/pointer-only setups. Physical typing works too.
+constexpr std::size_t VK_MAX = 240;
+char vk_text[VK_MAX + 1];
+std::size_t vk_len = 0;
+bool vk_shift = false;
+
+void vk_backspace() {
+    if (vk_len == 0) return;
+    vk_text[--vk_len] = '\0';
+}
+void vk_push(char c) {
+    if (vk_len >= VK_MAX) return;
+    vk_text[vk_len++] = c;
+    vk_text[vk_len] = '\0';
+}
+
+void draw_keyboard() {
+    // Physical rows: QWERTY order, 10 wide on the home row.
+    static const char* rows[] = {
+        "1234567890",
+        "qwertyuiop",
+        "asdfghjkl",
+        "zxcvbnm",
+    };
+    constexpr std::size_t ROWS = 4;
+    while (true) {
+        AppFrame frame = draw_frame("Keyboard", "Click keys to type - text appears above", false);
+        const std::size_t pad = 24;
+        const std::size_t key_w = (frame.width - pad * 2 - 9 * 6) / 10;
+        const std::size_t key_h = 44;
+
+        // Text display strip.
+        surface::fill_pixel_rect(frame.x + pad, frame.y + 92, frame.width - pad * 2, 40,
+                                 PANEL);
+        surface::draw_text(frame.x + pad + 8, frame.y + 104,
+                           vk_len ? vk_text : "(nothing typed yet)",
+                           vk_len ? INK : MUTED, 2, surface::Font::Ui);
+
+        const std::size_t board_y = frame.y + 148;
+        std::size_t row_y = board_y;
+        const Color key_face{214, 226, 230};
+        const Color key_face_dark = warm_theme_enabled() ? Color{96, 74, 72} : Color{36, 62, 74};
+        for (std::size_t r = 0; r < ROWS; ++r, row_y += key_h + 8) {
+            const char* row = rows[r];
+            // centre the row
+            std::size_t count = 0;
+            for (count = 0; row[count]; ++count) {}
+            const std::size_t row_w = count * key_w + (count - 1) * 6;
+            std::size_t kx = frame.x + (frame.width - row_w) / 2;
+            for (std::size_t i = 0; row[i]; ++i, kx += key_w + 6) {
+                fx::add(kx, row_y, key_w, key_h);
+                surface::fill_pixel_rect(kx, row_y, key_w, key_h, key_face);
+                const char shown = vk_shift
+                    ? (row[i] >= 'a' && row[i] <= 'z'
+                           ? static_cast<char>(row[i] - 'a' + 'A') : row[i])
+                    : row[i];
+                char label[2] = {shown, '\0'};
+                surface::draw_text(kx + key_w / 2 - 6, row_y + 14, label, INK, 2,
+                                   surface::Font::Ui);
+            }
+        }
+        // Bottom utility row: Shift, Space, Backspace.
+        const std::size_t util_y = row_y;
+        const std::size_t util_h = 44;
+        const std::size_t shift_w = key_w * 2 + 6;
+        const std::size_t space_w = key_w * 5 + 24;
+        const std::size_t back_w = key_w * 2 + 6;
+        const std::size_t total = shift_w + 10 + space_w + 10 + back_w;
+        std::size_t ux = frame.x + (frame.width - total) / 2;
+        fx::add(ux, util_y, shift_w, util_h);           // 0
+        surface::fill_pixel_rect(ux, util_y, shift_w, util_h,
+                                 vk_shift ? TEAL : key_face);
+        surface::draw_text(ux + 12, util_y + 14, "Shift", INK, 1, surface::Font::Ui);
+        ux += shift_w + 10;
+        fx::add(ux, util_y, space_w, util_h);           // 1
+        surface::fill_pixel_rect(ux, util_y, space_w, util_h, key_face);
+        surface::draw_text(ux + space_w / 2 - 22, util_y + 14, "space", MUTED, 1,
+                           surface::Font::Ui);
+        ux += space_w + 10;
+        fx::add(ux, util_y, back_w, util_h);            // 2
+        surface::fill_pixel_rect(ux, util_y, back_w, util_h, key_face_dark);
+        surface::draw_text(ux + 8, util_y + 14, "Bksp",
+                           warm_theme_enabled() ? PANEL : INK, 1, surface::Font::Ui);
+
+        const std::size_t clear_y = util_y + util_h + 14;
+        surface::draw_text(frame.x + pad, clear_y,
+                           "Esc closes - typed text is cleared when the window closes",
+                           MUTED, 1, surface::Font::Ui);
+        present_frame(frame);
+
+        const UiEvent event = wait_ui_event();
+        int key = -1;        // 0..9 digit row, 10+ letter rows, -1 none
+        int utility = -1;    // 0 shift, 1 space, 2 backspace
+        if (event.is_click) {
+            if (close_clicked(frame, event)) {
+                vk_len = 0; vk_text[0] = '\0'; vk_shift = false;
+                return;
+            }
+            // hit-test rows (mirror of the paint layout)
+            std::size_t ry = board_y;
+            bool hit = false;
+            for (std::size_t r = 0; r < ROWS && !hit; ++r, ry += key_h + 8) {
+                const char* row = rows[r];
+                std::size_t count = 0;
+                for (count = 0; row[count]; ++count) {}
+                const std::size_t row_w = count * key_w + (count - 1) * 6;
+                std::size_t kx = frame.x + (frame.width - row_w) / 2;
+                for (std::size_t i = 0; row[i]; ++i, kx += key_w + 6) {
+                    if (in_rect(event.x, event.y, kx, ry, key_w, key_h)) {
+                        key = static_cast<int>(r * 10 + i);
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if (!hit) {
+                std::size_t ux2 = frame.x + (frame.width - total) / 2;
+                if (in_rect(event.x, event.y, ux2, util_y, shift_w, util_h)) utility = 0;
+                ux2 += shift_w + 10;
+                if (in_rect(event.x, event.y, ux2, util_y, space_w, util_h)) utility = 1;
+                ux2 += space_w + 10;
+                if (in_rect(event.x, event.y, ux2, util_y, back_w, util_h)) utility = 2;
+            }
+        } else {
+            if (event.scancode == 0x01) {
+                vk_len = 0; vk_text[0] = '\0'; vk_shift = false;
+                return;
+            }
+            if (event.scancode == 0x0E) { utility = 2; }        // physical backspace
+            else if (event.scancode == 0x2A || event.scancode == 0x36) vk_shift = !vk_shift;
+            else if (auto character = input::scancode_to_ascii(event.scancode)) {
+                vk_push(*character);
+            }
+        }
+        if (utility == 0) vk_shift = !vk_shift;
+        else if (utility == 1) vk_push(' ');
+        else if (utility == 2) vk_backspace();
+        if (key >= 0) {
+            const std::size_t r = static_cast<std::size_t>(key) / 10;
+            const std::size_t i = static_cast<std::size_t>(key) % 10;
+            const char* row = rows[r < ROWS ? r : 0];
+            if (i < 10 && row[i]) {
+                vk_push(vk_shift ? static_cast<char>(row[i] >= 'a' && row[i] <= 'z'
+                                      ? row[i] - 'a' + 'A' : row[i]) : row[i]);
+                vk_shift = false;       // shift is per-keypress, like a phone
+            }
+        }
+    }
+}
 
 // -- TERMINAL -------------------------------------------------------------
 // Graphical front end for the ECMXS shell (legacy_shell). Runs the same
@@ -4299,7 +4486,7 @@ void draw_solitaire() {
         char moves_label[24] = "MOVES ";
         draw_integer(static_cast<int>(s.moves), moves_label + 6, sizeof(moves_label) - 6);
         surface::fill_pixel_rect(frame.x + 24, frame.y + frame.height - 48, 150, 20, PANEL);
-        surface::draw_text(frame.x + 24, frame.y + frame.height - 48, moves_label, MUTED, 1);
+        surface::draw_text(frame.x + 24, frame.y + frame.height - 56, moves_label, MUTED, 1);
         pointer::present();
     };
 
@@ -4498,7 +4685,8 @@ void draw_solitaire() {
 namespace {
 
 const char* const APP_NAMES[] = {"wifi", "about", "clock", "calc", "notes",
-                                 "files", "settings", "snake", "solitaire", "terminal"};
+                                 "files", "settings", "snake", "solitaire", "terminal",
+                                 "keyboard"};
 
 // The one name for an app however it was launched ("notes", "n"...), or nullptr.
 const char* canonical_app(const char* n) {
@@ -4513,6 +4701,7 @@ const char* canonical_app(const char* n) {
     else if (n[0] == 's' && n[1] == 'o') index = 8;
     else if (n[0] == 's') index = 7;
     else if (n[0] == 't') index = 9;
+    else if (n[0] == 'k') index = 10;
     return index < 0 ? nullptr : APP_NAMES[index];
 }
 
@@ -4824,6 +5013,7 @@ void run_app_body(const char* name) {
     else if (name[0] == 's' && name[1] == 'o') draw_solitaire();
     else if (name[0] == 's') draw_snake();
     else if (name[0] == 't') draw_terminal();
+    else if (name[0] == 'k') draw_keyboard();
 }
 
 } // namespace

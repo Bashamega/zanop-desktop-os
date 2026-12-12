@@ -151,10 +151,13 @@ inline void reset() {
     next_request = -1;
 }
 
+constexpr int BOTTOM_BAR_H = 64;   // 36px buttons + two text rows fit at Ui scale
+
 // -- bottom bar buttons ---------------------------------------------------------
 inline Frame dock_button(int position) {
-    const int bar_y = screen_h > 56 ? screen_h - 56 : 0;
-    return {DOCK_X + position * DOCK_PITCH, bar_y + 4, DOCK_BUTTON_W, 48};
+    const int bar_y = screen_h > BOTTOM_BAR_H ? screen_h - BOTTOM_BAR_H : 0;
+    // 48px button centred in the 64px bar: (64-48)/2 = 8.
+    return {DOCK_X + position * DOCK_PITCH, bar_y + 8, DOCK_BUTTON_W, 48};
 }
 
 constexpr bool inside(int px, int py, int x, int y, int w, int h) {
@@ -215,7 +218,6 @@ constexpr int resize_edges(const Frame& f, int px, int py) {
 
 // -- where windows go -------------------------------------------------------------
 constexpr int TOP_BAR_H = 42;
-constexpr int BOTTOM_BAR_H = 56;
 
 // The room windows may use: between the top bar and the bottom bar.
 inline Frame work_area() {

@@ -112,19 +112,21 @@ const std::uint8_t* icon_for_app(const char* app) {
     if (app[0] == 'n') return ICON_NOTES_RGB;
     if (app[0] == 'f') return ICON_FILE_EXPLORER_RGB;
     if (app[0] == 't') return ICON_LAUNCHER_RGB;
+    if (app[0] == 'k') return ICON_NOTES_RGB;      // reuse notes glyph for keyboard
     return ICON_SETUP_RGB;
 }
 
 const char* label_for_app(const char* app) {
-    if (app[0] == 'c' && app[1] == 'l') return "CLOCK";
-    if (app[0] == 'c') return "CALC";
-    if (app[0] == 's' && app[1] == 'n') return "SNAKE";
-    if (app[0] == 's' && app[1] == 'o') return "SOLITAIRE";
-    if (app[0] == 'n') return "NOTES";
-    if (app[0] == 'f') return "FILES";
-    if (app[0] == 't') return "TERMINAL";
-    if (app[0] == 's' && app[1] == 'e' && app[3] == 'u') return "SETUP";
-    return "SETTINGS";
+    if (app[0] == 'c' && app[1] == 'l') return "Clock";
+    if (app[0] == 'c') return "Calc";
+    if (app[0] == 's' && app[1] == 'n') return "Snake";
+    if (app[0] == 's' && app[1] == 'o') return "Solitaire";
+    if (app[0] == 'n') return "Notes";
+    if (app[0] == 'f') return "Files";
+    if (app[0] == 't') return "Terminal";
+    if (app[0] == 'k') return "Keyboard";
+    if (app[0] == 's' && app[1] == 'e' && app[3] == 'u') return "Setup";
+    return "Settings";
 }
 
 void draw_removal_notice(std::size_t width) {
@@ -136,17 +138,17 @@ void draw_removal_notice(std::size_t width) {
                              {18, 34, 46});
     surface::fill_pixel_rect(24, notice_y, 5, notice_height, CYAN);
     surface::draw_text(44, notice_y + 12,
-                       "ZANOP DESKTOP OS IS INSTALLED", WHITE, 1);
+                       "Zanop Desktop OS is installed", WHITE, 1, surface::Font::Ui);
     surface::draw_text(44, notice_y + 32,
-                       "THE INSTALL SHORTCUT MAY BE REMOVED - THIS NOTICE WILL NOT SHOW AGAIN",
-                       MUTED, 1);
+                       "The install shortcut may be removed - this notice will not show again",
+                       MUTED, 1, surface::Font::Ui);
 }
 
 void draw_app_icon(std::size_t x, std::size_t y, const std::uint8_t* pixels,
                    const char* label) {
     fx::add(x > 8 ? x - 8 : 0, y > 4 ? y - 4 : 0, 64, 68);   // same box the click test uses
     surface::draw_rgb_bitmap(x, y, ICON_SIZE, ICON_SIZE, pixels);
-    surface::draw_text(x, y + ICON_SIZE + 5, label, WHITE, 1);
+    surface::draw_text(x, y + ICON_SIZE + 5, label, WHITE, 1, surface::Font::Ui);
 }
 
 void draw_graphical_background() {

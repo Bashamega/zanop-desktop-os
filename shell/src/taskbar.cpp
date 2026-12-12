@@ -43,8 +43,8 @@ void draw_top_bar() {
         surface::fill_pixel_rect(0, 0, width, 42, {12, 24, 36});
         surface::fill_pixel_rect(0, 40, width, 2, {83, 220, 206});
         surface::draw_rgb_bitmap(18, 1, ICON_SIZE, ICON_SIZE, ICON_LAUNCHER_RGB);
-        surface::draw_text(64, 15, "ZANOP", {238, 245, 248}, 2);
-        surface::draw_text(190, 18, "FILE   VIEW   APPS   SYSTEM", {165, 184, 193}, 1);
+        surface::draw_text(64, 15, "Zanop", {238, 245, 248}, 2, surface::Font::Ui);
+        surface::draw_text(190, 18, "File   View   Apps   System", {165, 184, 193}, 1, surface::Font::Ui);
         for (int m = menubar::FILE; m <= menubar::SYSTEM; ++m) {     // same boxes label_at() hits
             const std::size_t left = menubar::menu_x(m);
             const std::size_t right = menubar::LABEL_X +
@@ -55,7 +55,7 @@ void draw_top_bar() {
             const wifi::Manager& net = wifi::manager();
             char text[32];
             std::size_t n = 0;
-            const char* lead = net.connected() ? "WIFI " : "WIFI NOT CONNECTED";
+            const char* lead = net.connected() ? "Wi-Fi: " : "Wi-Fi: not connected";
             for (std::size_t i = 0; lead[i]; ++i) text[n++] = lead[i];
             if (net.connected()) {
                 for (std::size_t i = 0; net.connected_ssid()[i] && n < 22; ++i)
@@ -72,10 +72,11 @@ void draw_top_bar() {
             fx::add(width - STATUS_LEFT_GAP, 6, STATUS_LEFT_GAP - STATUS_RIGHT_GAP, 30);   // clickable: opens Wi-Fi
             surface::draw_text(width - 270, 18, text,
                                net.connected() ? surface::Color{83, 220, 206}
-                                               : surface::Color{165, 184, 193}, 1);
+                                               : surface::Color{165, 184, 193}, 1,
+                               surface::Font::Ui);
         }
-        surface::draw_text(width > 100 ? width - 92 : 8, 18, "READY", {83, 220, 206}, 1);
-        const char* mouse_status = "MOUSE OK";
+        surface::draw_text(width > 100 ? width - 92 : 8, 12, "Ready", {83, 220, 206}, 1, surface::Font::Ui);
+        const char* mouse_status = "Mouse OK";
         switch (input::mouse_init_error()) {
             case 1: mouse_status = "PS2 CTRL"; break;
             case 2: mouse_status = "PS2 CFG"; break;
@@ -83,9 +84,10 @@ void draw_top_bar() {
             case 4: mouse_status = "PS2 DATA"; break;
             default: break;
         }
-        surface::draw_text(width > 100 ? width - 92 : 8, 29, mouse_status,
+        surface::draw_text(width > 100 ? width - 92 : 8, 26, mouse_status,
                            input::mouse_available() ? surface::Color{165, 184, 193}
-                                                    : surface::Color{226, 106, 94}, 1);
+                                                    : surface::Color{226, 106, 94}, 1,
+                           surface::Font::Ui);
         return;
     }
 
@@ -99,15 +101,15 @@ void draw_bottom_bar() {
     if (surface::graphics_available()) {
         const std::size_t width = surface::pixel_width();
         const std::size_t height = surface::pixel_height();
-        const std::size_t bar_y = height > 56 ? height - 56 : 0;
+        const std::size_t bar_y = height > 64 ? height - 64 : 0;
         surface::fill_pixel_rect(0, bar_y, width, height - bar_y, {12, 24, 36});
-        surface::fill_pixel_rect(18, bar_y + 10, 116, 36, {83, 220, 206});
-        fx::add(18, bar_y + 10, 116, 36);
-        fx::add(156, bar_y + 10, 84, 36);
-        if (width > 112) fx::add(width - 112, bar_y + 10, 104, 36);
-        surface::draw_text(38, bar_y + 22, "START", {12, 24, 36}, 1);
-        surface::fill_pixel_rect(150, bar_y + 10, 2, 36, {62, 83, 94});
-        surface::draw_text(172, bar_y + 22, "DESKTOP", {238, 245, 248}, 1);
+        surface::fill_pixel_rect(18, bar_y + 14, 116, 36, {83, 220, 206});
+        fx::add(18, bar_y + 14, 116, 36);
+        fx::add(156, bar_y + 14, 84, 36);
+        if (width > 112) fx::add(width - 112, bar_y + 14, 104, 36);
+        surface::draw_text(38, bar_y + 24, "Start", {12, 24, 36}, 1, surface::Font::Ui);
+        surface::fill_pixel_rect(150, bar_y + 14, 2, 36, {62, 83, 94});
+        surface::draw_text(172, bar_y + 24, "Desktop", {238, 245, 248}, 1, surface::Font::Ui);
         // One button per open window, in the order they were opened. The one
         // showing is bright with a cyan underline; a minimised one is dim, and
         // clicking it brings it back. (windows.hpp lays the buttons out and
@@ -135,10 +137,10 @@ void draw_bottom_bar() {
         desktop_apps(app_count);
         char apps_text[12] = {0};
         apps_text[0] = static_cast<char>('0' + app_count % 10);
-        const char* suffix = " APPS";
+        const char* suffix = " apps";
         for (std::size_t i = 0; suffix[i]; ++i) apps_text[1 + i] = suffix[i];
-        surface::draw_text(width > 112 ? width - 102 : 8, bar_y + 22,
-                           apps_text, {165, 184, 193}, 1);
+        surface::draw_text(width > 112 ? width - 102 : 8, bar_y + 24,
+                           apps_text, {165, 184, 193}, 1, surface::Font::Ui);
         return;
     }
 
