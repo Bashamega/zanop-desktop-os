@@ -4,6 +4,7 @@
 #include "../../input/src/input.hpp"
 #include "../../shell/src/fx.hpp"
 #include "../../../zanop-kernel/src/fs/fs.hpp"
+#include "../../../zanop-kernel/src/framebuffer/framebuffer.hpp"
 
 // FIRST-BOOT FLOW
 // ---------------
@@ -74,10 +75,10 @@ void draw_logo(std::size_t left, std::size_t top, std::uint8_t opacity) {
             const unsigned a = (static_cast<unsigned>(alpha) * opacity) / 255;
             if (a == 0) continue;
             const std::uint32_t raw = surface::read_pixel_raw(x, y);
-            Color under{
-                static_cast<std::uint8_t>((raw >> 16) & 0xFF),
-                static_cast<std::uint8_t>((raw >> 8) & 0xFF),
-                static_cast<std::uint8_t>(raw & 0xFF)};
+            // Decode via the driver so blending is correct at ANY bpp/layout,
+            // not just the 32-bit BGR-style layout this used to assume.
+            const auto unpacked = Framebuffer::unpack_pixel(raw);
+            Color under{unpacked.red, unpacked.green, unpacked.blue};
             Color blended{
                 static_cast<std::uint8_t>((under.red * (255 - a) + source.red * a) / 255),
                 static_cast<std::uint8_t>((under.green * (255 - a) + source.green * a) / 255),
