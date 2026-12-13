@@ -150,7 +150,7 @@ void redraw_opening(bool menu_open, compositor::Window* menu) {
     }
     paint_desktop(menu_open, menu);
     if (g_dropdown != menubar::NONE) {
-        menubar::Item list[12];
+        menubar::Item list[menubar::MAX_ITEMS];
         const std::size_t n = menubar::items(g_dropdown, list);
         fx::slide_down(menubar::menu_x(g_dropdown), menubar::BAR_HEIGHT,
                        menubar::MENU_WIDTH + 6, n * menubar::ITEM_HEIGHT + 14);
@@ -224,10 +224,11 @@ void run() {
                 if (start_clicked) {
                     g_dropdown = menubar::NONE;
                     menu_open = !menu_open;
-                    if (menu_open) menu = make_start_menu();
+                    if (menu_open) { start_menu_reset(); menu = make_start_menu(); }
                     redraw_opening(menu_open, &menu);
                 } else if (label != menubar::NONE) {
                     // Clicking the open label again closes it.
+                    menubar::apps_query.clear();
                     g_dropdown = (g_dropdown == label || (g_dropdown == menubar::PINS && label == menubar::VIEW))
                         ? menubar::NONE : label;
                     menu_open = false;
@@ -239,7 +240,7 @@ void run() {
                 } else if (g_dropdown != menubar::NONE) {
                     const int item = menubar::item_at(g_dropdown, click_x, click_y);
                     if (item >= 0) {
-                        menubar::Item list[12];
+                        menubar::Item list[menubar::MAX_ITEMS];
                         menubar::items(g_dropdown, list);
                         run_action(list[item].action, menu_open, menu);
                     } else {
@@ -250,6 +251,7 @@ void run() {
                     menu_open = false;                   // DESKTOP: back to the bare desktop
                     redraw(menu_open, &menu);
                 } else if (apps_count_clicked) {
+                    menubar::apps_query.clear();
                     g_dropdown = menubar::APPS;          // "N APPS": the apps list
                     menu_open = false;
                     redraw_opening(menu_open, &menu);
@@ -348,20 +350,47 @@ void run() {
                 dismiss_removal_notice();
                 redraw(menu_open, &menu);
             }
-            if (sc == SC_S && !menu_open) {
+            if (sc == SC_S && !menu_open && g_dropdown != menubar::APPS) {
                 g_dropdown = menubar::NONE;
+                start_menu_reset();
                 menu = make_start_menu();
                 menu_open = true;
                 redraw_opening(menu_open, &menu);
+            } else if (sc == SC_ESC && menu_open && start_menu_searching()) {
+                start_menu_reset();                       // first Esc clears the search
+                menu = make_start_menu();
+                redraw(menu_open, &menu);
+            } else if (sc == SC_ESC && g_dropdown == menubar::APPS && !menubar::apps_query.empty()) {
+                menubar::apps_query.clear();
+                redraw(menu_open, &menu);
             } else if (sc == SC_ESC && (menu_open || g_dropdown != menubar::NONE)) {
                 menu_open = false;
                 g_dropdown = menubar::NONE;
                 redraw(menu_open, &menu);
             } else if (menu_open) {
                 if (ascii) {
-                    if (const char* app = app_for_key(*ascii)) {
+                    if (*ascii == '\n') {
+                        if (const char* app = start_menu_first_match()) launch_app(app, menu_open, menu);
+                    } else if (*ascii == '\b') {
+                        if (start_menu_backspace()) {
+                            menu = make_start_menu();
+                            redraw(menu_open, &menu);
+                        }
+                    } else if (const char* app = app_for_key(*ascii)) {
                         launch_app(app, menu_open, menu);
+                    } else if (start_menu_type(*ascii)) {
+                        menu = make_start_menu();
+                        redraw(menu_open, &menu);
                     }
+                }
+            } else if (g_dropdown == menubar::APPS && ascii) {
+                if (*ascii == '\n') {
+                    if (const char* app = menubar::first_app_match()) {
+                        g_dropdown = menubar::NONE;
+                        run_action(app, menu_open, menu);
+                    }
+                } else if (*ascii == '\b' ? menubar::apps_query.pop() : menubar::apps_query.push(*ascii)) {
+                    redraw(menu_open, &menu);
                 }
             }
         }

@@ -9,6 +9,7 @@
 #include "../../compositor/src/surface.hpp"
 #include "desktop.hpp"
 #include "fx.hpp"
+#include "app_search.hpp"
 
 namespace desktop_shell {
 namespace menubar {
@@ -26,6 +27,10 @@ constexpr std::size_t ITEM_HEIGHT = 26;
 constexpr std::size_t MENU_WIDTH = 190;
 constexpr std::size_t LABEL_X = 190;     // start of the text run in the top bar
 constexpr std::size_t CHAR_WIDTH = 6;
+
+constexpr std::size_t MAX_ITEMS = 16;
+// What has been typed while the APPS menu is open (cleared when it opens).
+inline app_search::Query apps_query;
 
 struct Item {
     const char* label;
@@ -47,6 +52,7 @@ inline const char* app_label(const char* app) {
     if (same(app, "clock")) return "CLOCK";
     if (same(app, "calc")) return "CALCULATOR";
     if (same(app, "snake")) return "SNAKE";
+    if (same(app, "solitaire")) return "SOLITAIRE";
     if (same(app, "notes")) return "NOTES";
     if (same(app, "setup")) return "SETUP";
     if (same(app, "files")) return "FILES";
@@ -55,7 +61,7 @@ inline const char* app_label(const char* app) {
     return app;
 }
 
-// Fills `out` (room for 12) with the items of `menu`; returns how many.
+// Fills `out` (room for MAX_ITEMS) with the items of `menu`; returns how many.
 inline std::size_t items(int menu, Item* out) {
     std::size_t n = 0;
     switch (menu) {
@@ -86,9 +92,29 @@ inline std::size_t items(int menu, Item* out) {
         break;
     }
     case APPS: {
+        // First row: the search box (not clickable). Then the apps whose id or
+        // label contains what was typed.
+        static char search_row[48];
+        const char* prefix = apps_query.empty() ? "TYPE TO SEARCH" : "SEARCH: ";
+        std::size_t k = 0;
+        while (prefix[k]) { search_row[k] = prefix[k]; ++k; }
+        for (std::size_t i = 0; i < apps_query.length && k < sizeof(search_row) - 2; ++i) {
+            const char c = apps_query.text[i];
+            search_row[k++] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
+        }
+        if (!apps_query.empty()) search_row[k++] = '_';
+        search_row[k] = '\0';
+        out[n++] = {search_row, nullptr};
+
         std::size_t count = 0;
         const char* const* apps = desktop_apps(count);
-        for (std::size_t i = 0; i < count && n < 12; ++i) out[n++] = {app_label(apps[i]), apps[i]};
+        std::size_t shown = 0;
+        for (std::size_t i = 0; i < count && n < MAX_ITEMS; ++i) {
+            if (!app_search::matches(apps[i], app_label(apps[i]), apps_query)) continue;
+            out[n++] = {app_label(apps[i]), apps[i]};
+            ++shown;
+        }
+        if (shown == 0) out[n++] = {"NO APPS MATCH", nullptr};
         break;
     }
     case SYSTEM:
@@ -100,6 +126,14 @@ inline std::size_t items(int menu, Item* out) {
     default: break;
     }
     return n;
+}
+
+// What Enter opens in the open APPS menu: the first matching app, or nullptr.
+inline const char* first_app_match() {
+    Item list[MAX_ITEMS];
+    const std::size_t n = items(APPS, list);
+    for (std::size_t i = 0; i < n; ++i) if (list[i].action) return list[i].action;
+    return nullptr;
 }
 
 // Which top-bar label (FILE/VIEW/APPS/SYSTEM) is at (x, y), or NONE.
@@ -115,7 +149,7 @@ inline int label_at(int x, int y) {
 
 // Index of the item of the open `menu` at (x, y), or -1.
 inline int item_at(int menu, int x, int y) {
-    Item list[12];
+    Item list[MAX_ITEMS];
     const std::size_t n = items(menu, list);
     const int left = static_cast<int>(menu_x(menu));
     const int top = static_cast<int>(BAR_HEIGHT) + 4;
@@ -127,7 +161,7 @@ inline int item_at(int menu, int x, int y) {
 
 inline void draw(int menu) {
     if (menu == NONE || !surface::graphics_available()) return;
-    Item list[12];
+    Item list[MAX_ITEMS];
     const std::size_t n = items(menu, list);
     const std::size_t x = menu_x(menu);
     const std::size_t y = BAR_HEIGHT;
