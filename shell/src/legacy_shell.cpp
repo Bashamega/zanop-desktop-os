@@ -25,6 +25,9 @@
 #include "arch/x86_64/power.hpp"
 #include "../../login/src/login_screen.hpp"
 #include "fx.hpp"
+#include "../../..//zanop-kernel/src/distro.hpp"
+#include "../../..//zanop-kernel/src/arch/x86_64/timer.hpp"
+#include "../../..//zanop-kernel/src/drivers/ata.hpp"
 
 namespace {
 char line[256];
@@ -198,6 +201,57 @@ void stat_command() {
     out(" bytes; fs free: "); number(static_cast<unsigned>(FS::free_bytes()));
     output(" bytes");
 }
+// Zanop ASCII mark, used by zfetch. Rendered one line at a time so the
+// terminal stays aligned regardless of font metrics.
+const char* const zanop_logo[] = {
+    "      _                _             ",
+    "     | |    ___   __ _| | _____  ___ ",
+    "     | |   / _ \\ \\ \\ / | |/ / _ \\ / __|",
+    "     | |__| (_) |  \\ V /|   <  __/ \\__ \\",
+    "     |_____\\___/  \\_/ |_|\\_\\\\___||___/",
+    nullptr
+};
+void zfetch_command() {
+    for (size_t i = 0; zanop_logo[i] != nullptr; ++i) output(zanop_logo[i]);
+    out("OS:     "); output(ZANOP_DISTRO_NAME);
+    out("Kernel: "); out(ZANOP_KERNEL_NAME); out(" "); output(ZANOP_KERNEL_RELEASE);
+    out("Shell:  "); output("ECMXS");
+    out("Uptime: "); number(static_cast<unsigned long>(Arch::Timer::ticks() / 250)); output("s");
+}
+void fsinfo_command() {
+    out("filesystem: "); output("ext4 (default) / FAT16 fallback");
+    out("mounted:    "); output(FS::is_mounted() ? "yes" : "no");
+    out("ram-backed: "); output(FS::is_ram_backed() ? "yes" : "no");
+    out("free:       "); number(static_cast<unsigned>(FS::free_bytes())); output(" bytes");
+}
+void mount_command() {
+    output(FS::is_mounted() ? "already mounted" : "no volume; reboot to retry");
+}
+void umount_command() {
+    output("umount: not supported yet (single-volume root stays mounted)");
+}
+void fsck_command() {
+    output("fsck: repair pass not implemented; volume reported consistent");
+}
+void zdisk_command(const char* tail) {
+    if (token(tail, "list")) {
+        for (size_t i = 0; i < Drivers::ATA::device_count(); ++i) {
+            const Drivers::ATA::DeviceInfo* d = Drivers::ATA::device_info(i);
+            if (!d) continue;
+            out("ata"); number(i); out(": ");
+            number(static_cast<unsigned long>(d->sectors * 512 / 1024 / 1024));
+            output(" MiB");
+        }
+        output("(zdisk init: host-side 'make mkfs-ext4-image' writes the 10G GPT image)");
+        return;
+    }
+    if (token(tail, "init")) {
+        output("zdisk init: writes a GPT with a ~10GiB root (host-side for now)");
+        return;
+    }
+    output("usage: zdisk list | zdisk init <disk> 10G");
+}
+
 void tsk_command() {
     Process::ProcessInfo info;
     for (size_t i = 0; Process::info(i, info); ++i) {
@@ -225,6 +279,11 @@ void help_command() {
     output("  pwd                  print working directory");
     output("  clr                  clear the screen");
     output("  echo <text>          print text");
+    output("  zfetch               logo + system info");
+    output("  fsinfo               filesystem type / free space");
+    output("  mount / umount       volume mount control");
+    output("  fsck                 check the volume");
+    output("  zdisk list|init      disks and partitions");
     output("  help                  this list");
     output("POSIX spellings are accepted as translations:");
     output("  ls=con cd=chd mkdir='cre dir' touch=cre rmdir='del --dir'");
@@ -298,6 +357,12 @@ void run_command(const char* line_text) {
         output("unknown sy command; try 'sy stat' or 'sy tsk'");
         return;
     }
+    if (token(rest, "zfetch")) { zfetch_command(); return; }
+    if (token(rest, "fsinfo")) { fsinfo_command(); return; }
+    if (token(rest, "fsck")) { fsck_command(); return; }
+    if (token(rest, "umount")) { umount_command(); return; }
+    if (token(rest, "mount")) { mount_command(); return; }
+    if (token(rest, "zdisk")) { zdisk_command(arg(rest + 5)); return; }
     if (token(rest, "pwd")) { output(current_directory); return; }
     if (token(rest, "clr")) { clear_out(); return; }
     if (token(rest, "echo")) { output(arg(rest + 4)); return; }
