@@ -5073,7 +5073,8 @@ constexpr const char* DESKTOP_DIR = "/home/Desktop";
 constexpr std::size_t DESKTOP_COLUMNS = 3;
 constexpr std::size_t DESKTOP_ROWS = 4;
 constexpr std::size_t DESKTOP_MAX = DESKTOP_COLUMNS * DESKTOP_ROWS;
-constexpr int DESKTOP_X = 232, DESKTOP_Y = 100, DESKTOP_DX = 100, DESKTOP_DY = 92;
+// Starts to the right of the pinned app icons (up to three columns, x 32..232).
+constexpr int DESKTOP_X = 332, DESKTOP_Y = 100, DESKTOP_DX = 100, DESKTOP_DY = 92;
 const char* g_desktop_notice = nullptr;
 selection::Marks g_desktop_marks;     // desktop items that are selected
 bool g_band_active = false;           // a selection rectangle is being dragged
