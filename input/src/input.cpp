@@ -1,6 +1,7 @@
 #include "input.hpp"
 #include "../../../zanop-kernel/src/drivers/keyboard.hpp"
 #include "../../../zanop-kernel/src/drivers/mouse.hpp"
+#include "../../../zanop-kernel/src/net/net.hpp"
 
 namespace input {
 
@@ -77,6 +78,10 @@ std::uint8_t read_scancode() {
         if (auto right = take_right()) return right;
         if (auto wheel = take_wheel()) return wheel;
         if (auto redraw = take_redraw()) return redraw;
+        // Idle time is when the network stack runs (DHCP, ARP, received frames);
+        // the text shell does the same while it waits for a key.
+        Net::poll();
+        Net::periodic();
         __asm__ volatile("hlt"); // any interrupt (keyboard, mouse, timer) wakes us
     }
 }
