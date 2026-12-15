@@ -29,7 +29,7 @@ void run();   // blocking interactive text terminal
 void set_emit(EmitFn emit);
 
 // Execute one input line (no prompt, no loop) using the current emit.
-// Prints "unknown command; type hlp" for unrecognized input.
+// Prints "unknown command; type help" for unrecognized input.
 void run_command(const char* line);
 
 // Host name shown in the "<name>@shell~$" prompt.
