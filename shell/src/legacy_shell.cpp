@@ -327,7 +327,7 @@ void run_command(const char* line_text) {
     // clear -> clr
     if (token(rest, "clear")) { clear_out(); return; }
 
-    output("unknown command; type hlp");
+    output("unknown command; type help");
 }
 
 void run() {
