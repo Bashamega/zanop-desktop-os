@@ -14,6 +14,7 @@
 #include "../../installer/src/installer.hpp"
 #include "../../../zanop-kernel/src/drivers/vga.hpp"
 #include "../../../zanop-kernel/src/apps/apps.hpp"
+#include "../../../zanop-kernel/src/net/net.hpp"
 
 namespace desktop_shell {
 namespace {
@@ -398,6 +399,10 @@ void run() {
         // Nothing to do until a key or the mouse says so: sleep until the next
         // interrupt instead of spinning, so an idle desktop does not use a whole
         // CPU (which a laptop or a virtual machine throttles after a while).
+        // This idle time also runs the network stack, so DHCP completes and
+        // received frames are handled while the desktop is up.
+        Net::poll();
+        Net::periodic();
         __asm__ volatile("hlt");
     }
 }
