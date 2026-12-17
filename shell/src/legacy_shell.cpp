@@ -153,15 +153,28 @@ void cre_command(const char* tail) {
         output(FS::create_file(path, "") ? "created" : "cre failed");
     }
 }
+// "del failed: protected by Bastion": the reason comes from the file system.
+void del_refused(const char* head) {
+    char text[96];
+    size_t length = 0;
+    for (const char* p = head; *p && length + 1 < sizeof(text); ++p) text[length++] = *p;
+    const char* reason = FS::last_remove_error();
+    if (reason[0] != '\0') {
+        for (const char* p = ": "; *p && length + 1 < sizeof(text); ++p) text[length++] = *p;
+        for (const char* p = reason; *p && length + 1 < sizeof(text); ++p) text[length++] = *p;
+    }
+    text[length] = '\0';
+    output(text);
+}
 void del_command(const char* tail, bool directory_flag_given) {
     if (directory_flag_given) {
         if (!tail[0]) { output("usage: del --dir <dir>"); return; }
         char path[48]; resolve(tail, path, sizeof(path));
-        output(FS::remove_directory(path) ? "removed" : "del --dir failed");
+        if (FS::remove_directory(path)) output("removed"); else del_refused("del --dir failed");
     } else {
         if (!tail[0]) { output("usage: del [--dir] <name>"); return; }
         char path[48]; resolve(tail, path, sizeof(path));
-        output(FS::remove_file(path) ? "removed" : "del failed");
+        if (FS::remove_file(path)) output("removed"); else del_refused("del failed");
     }
 }
 void wrt_command(const char* tail) {

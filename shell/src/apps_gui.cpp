@@ -94,6 +94,23 @@ void move_to_parent(char* path) {
     path[length == 1 ? 1 : length - 1] = '\0';
 }
 
+// "!COULD NOT DELETE: PROTECTED BY BASTION": `head` followed by the reason the file
+// system gave for its last refused removal, upper-cased like every status line.
+// The text lives until the next call.
+const char* with_reason(const char* head) {
+    static char text[96];
+    std::size_t length = 0;
+    for (const char* p = head; *p && length + 1 < sizeof(text); ++p) text[length++] = *p;
+    const char* reason = FS::last_remove_error();
+    if (reason[0] != '\0') {
+        for (const char* p = ": "; *p && length + 1 < sizeof(text); ++p) text[length++] = *p;
+        for (const char* p = reason; *p && length + 1 < sizeof(text); ++p)
+            text[length++] = (*p >= 'a' && *p <= 'z') ? static_cast<char>(*p - 'a' + 'A') : *p;
+    }
+    text[length] = '\0';
+    return text;
+}
+
 bool is_system_path(const char* path) {
     const char prefix[] = "/system/";
     if (text_length(path) == 7) {
@@ -1909,12 +1926,12 @@ void draw_notes() {
                 }
                 marks.clear();
                 selected = 0;
-                status = deleted > 0 ? count_message(deleted, " NOTES DELETED") : "!COULD NOT DELETE THE NOTES";
+                status = deleted > 0 ? count_message(deleted, " NOTES DELETED") : with_reason("!COULD NOT DELETE THE NOTES");
             } else if ((key == 'y' || key == 'Y') && list.count > 0) {
                 const pointer::Busy busy;
                 char path[48];
                 notes_path(path, sizeof(path), list.names[selected]);
-                status = FS::remove_file(path) ? "NOTE DELETED" : "COULD NOT DELETE THE NOTE";
+                status = FS::remove_file(path) ? "NOTE DELETED" : with_reason("!COULD NOT DELETE THE NOTE");
                 if (selected > 0) --selected;
                 marks.clear();
             } else {
@@ -1970,8 +1987,9 @@ void draw_notes() {
                         for (std::size_t k = 0; source[k] && k + 1 < sizeof(content); ++k) content[k] = source[k];
                     }
                     if (source != nullptr && FS::create_file(new_path, content)) {
-                        FS::remove_file(old_path);
-                        status = "NOTE RENAMED";
+                        // The copy exists; say so if the original cannot be removed.
+                        status = FS::remove_file(old_path) ? "NOTE RENAMED"
+                                 : with_reason("!RENAMED, BUT THE OLD NOTE COULD NOT BE REMOVED");
                         notes_load_list(list);
                         const int at = notes_files::find_name(list.names, list.count, new_name);
                         if (at >= 0) selected = static_cast<std::size_t>(at);
@@ -2388,7 +2406,7 @@ const char* move_entry(const char* dir, const char* src, bool src_is_dir) {
         remove_tree(target, 0);                       // do not leave half a copy
         return "!COULD NOT MOVE (TOO BIG OR NO SPACE)";
     }
-    if (!remove_tree(src, 0)) return "!COPIED, BUT THE ORIGINAL COULD NOT BE REMOVED";
+    if (!remove_tree(src, 0)) return with_reason("!COPIED, BUT THE ORIGINAL COULD NOT BE REMOVED");
     return "MOVED";
 }
 
@@ -2505,7 +2523,7 @@ const char* delete_entry(const FS::DirectoryEntry& entry, const char* entry_path
     const bool removed = entry.is_directory ? FS::remove_directory(entry_path)
                                             : FS::remove_file(entry_path);
     if (removed) return "ENTRY DELETED";
-    return is_system_path(entry_path) ? "SYSTEM FOLDER PROTECTED" : "FOLDER MUST BE EMPTY";
+    return with_reason("!COULD NOT DELETE");
 }
 
 // Runs a context-menu action on the folder `dir` (and on `entry`, the item that
@@ -2536,7 +2554,8 @@ const char* run_file_action(FileAction action, const char* dir,
             remove_tree(new_path, 0);
             return "!COULD NOT RENAME (TOO BIG OR NO SPACE)";
         }
-        return remove_tree(entry_path, 0) ? "RENAMED" : "!RENAMED, BUT THE OLD ONE COULD NOT BE REMOVED";
+        return remove_tree(entry_path, 0) ? "RENAMED"
+                                          : with_reason("!RENAMED, BUT THE OLD ONE COULD NOT BE REMOVED");
     }
     // New file / folder / document.
     char name[48] = {};
@@ -2588,9 +2607,9 @@ const char* delete_marked(const char* dir, const selection::Marks& marks, std::s
         if (delete_entry(entry, path)[0] == 'E') ++deleted;   // "ENTRY DELETED"
         else ++kept;
     }
-    if (deleted == 0) return "!NOTHING DELETED (SYSTEM ITEMS OR FOLDERS THAT ARE NOT EMPTY)";
+    if (deleted == 0) return with_reason("!NOTHING DELETED");
     return count_message(deleted, deleted == 1 ? " ITEM DELETED" : " ITEMS DELETED",
-                         kept ? " - SOME KEPT (NOT EMPTY OR SYSTEM)" : "");
+                         kept ? " - SOME KEPT (PROTECTED, SYSTEM OR NOT EMPTY)" : "");
 }
 
 // How many entries of `dir` match, and the first match at or after `from`
@@ -3142,10 +3161,8 @@ void draw_file_manager() {
             if (removed) {
                 status_message = "ENTRY DELETED";
                 if (selected > 0) --selected;
-            } else if (is_system_path(entry_path)) {
-                status_message = "SYSTEM FOLDER PROTECTED";
             } else {
-                status_message = "FOLDER MUST BE EMPTY";
+                status_message = with_reason("!COULD NOT DELETE");
             }
             continue;
         }
