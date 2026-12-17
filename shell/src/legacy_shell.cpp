@@ -21,6 +21,8 @@
 #include "signals.hpp"
 #include "drivers/vga.hpp"
 #include "../../../zanop-kernel/src/auth/auth_shell.hpp"
+#include "../../../zanop-kernel/src/fs/fs_shell.hpp"
+#include "arch/x86_64/power.hpp"
 #include "../../login/src/login_screen.hpp"
 #include "fx.hpp"
 
@@ -199,6 +201,12 @@ void help_command() {
     output("  wrt <file> <text>    write text into a file");
     output("  sy stat              computer stats");
     output("  sy tsk               task manager (process list)");
+    output("  fsinfo               root filesystem type, size, free space");
+    output("  mount <disk>         mount a disk's ext4 volume at /");
+    output("  fcheck <disk>        read-only check of a disk's ext4 volume");
+    output("  makefs --type <disk> format a disk as ext4 (erases it)");
+    output("  umount               flush and unmount the root volume");
+    output("  sdown                unmount and shut the computer down");
     output("  usr <cmd>            manage accounts");
     output("  lg [--all]           sign out");
     output("  pwd                  print working directory");
@@ -235,6 +243,22 @@ void run_command(const char* line_text) {
     const auth_shell::Result auth_result = auth_shell::run(rest, output);
     if (auth_result.logout_requested) { login_screen::request_relogin(); return; }
     if (auth_result.handled) return;
+
+    // fsinfo / mount <disk> / fcheck <disk> / makefs --type|-r <disk>: shared
+    // with the kernel's own shell (zanop-kernel/src/fs/fs_shell.cpp).
+    const fs_shell::Result fs_result = fs_shell::run(rest, output);
+    if (fs_result.root_changed) copy(current_directory, "/", sizeof(current_directory));
+    if (fs_result.handled) return;
+
+    // umount: flush and unmount the root volume (stops the ext4 journal and
+    // writes the superblock counters). sdown: unmount everything and power off.
+    if (token(rest, "umount")) {
+        if (!FS::is_mounted()) { output("umount: nothing is mounted"); return; }
+        output(FS::unmount() ? "unmounted; reboot or mount <disk> to use files again"
+                             : "umount: flush failed (volume released anyway)");
+        return;
+    }
+    if (token(rest, "sdown")) { Arch::Power::shutdown(); return; }
 
     // -- ECMXS commands (the native set) -----------------------------------
     if (token(rest, "chd")) { chd_command(arg(rest + 3)); return; }
@@ -333,6 +357,7 @@ void run_command(const char* line_text) {
 void run() {
     init();
     output("Zanop ECMXS shell ready (type help)");
+    fs_shell::startup_notice(output);
     while (true) {
         out(computer_name()); out("@shell~"); out(current_directory); out("$ ");
         const size_t count = Terminal::read_line(line, sizeof(line));
